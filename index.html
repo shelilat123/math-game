@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>👑 ממלכת החשבון</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;overflow-x:hidden}
+body{min-height:100vh;color:#fff;font-family:Arial,"Segoe UI",system-ui,sans-serif;user-select:none;touch-action:manipulation;
+background:linear-gradient(180deg,#1b1b3a,#393f76) fixed}
+#app{max-width:900px;margin:0 auto;padding:12px 12px 24px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+.btn{display:block;width:100%;border:2px solid #fff;border-radius:18px;color:#fff;font:bold clamp(16px,4.6vw,22px) Arial;min-height:56px;padding:10px;
+box-shadow:0 6px 0 #101030;cursor:pointer;transition:.08s}
+.btn:hover{border-color:#ffe66d}.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #101030}
+.sel{border:4px solid #ffe66d}
+.title{text-align:center;font-size:clamp(30px,8.5vw,56px);color:#ffca3a;text-shadow:3px 3px 0 #101030;margin:6px 0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin:14px 0}
+.ops{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:10px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.bar{height:18px;background:#101030;border-radius:10px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;border-radius:10px;background:#8ac926}
+input{font:bold 18px Arial;text-align:center;border:0;border-radius:12px;padding:10px;background:#fff8e7;width:170px}
+#hud{display:flex;justify-content:space-between;align-items:center;font:bold clamp(16px,4.5vw,24px) Arial;margin:4px 0}
+.panel{background:#2d2d5e;border:4px solid #ffca3a;border-radius:28px;text-align:center;padding:14px;margin:10px 0;
+font:bold clamp(34px,10vw,64px) Arial;min-height:100px}
+.ans{background:#fff8e7;color:#2d2d5e;border-radius:16px;text-align:center;font:bold 40px Arial;min-height:64px;line-height:64px;width:min(240px,70%);margin:8px auto}
+.fb{text-align:center;font:bold clamp(18px,5vw,24px) Arial;min-height:56px;margin:4px 0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:6px auto 10px}
+.pad .btn{min-height:54px;font-size:26px;padding:4px}
+.lane{position:relative;height:46px;border-bottom:3px dashed #5b5b9a;font-size:34px}
+.lane span{position:absolute;top:0}
+.c{text-align:center;padding-top:10px}.stars{font-size:52px}.rec{font:bold 28px Arial;color:#ff924c;margin:8px}
+.st{font:bold clamp(18px,5vw,22px) Arial;line-height:1.6;margin:14px 0}.hint{color:#ffe66d;font-size:18px;margin:10px}
+.row{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin-top:20px}
+#sky{position:relative;height:min(56vh,440px);overflow:hidden;border-radius:20px;background:rgba(0,0,0,.18)}
+.bal{position:absolute;top:0;width:80px;height:96px;border-radius:50% 50% 48% 48%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;
+font:bold 30px Arial;cursor:pointer;touch-action:none}
+.mem{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.card{aspect-ratio:1.35;border:3px solid #fff;border-radius:18px;color:#fff;font:bold clamp(16px,4.6vw,30px) Arial;cursor:pointer;box-shadow:0 5px 0 #101030;padding:2px}
+.pop{position:fixed;font:bold 30px Arial;color:#ffe66d;pointer-events:none;z-index:60;animation:up .9s forwards}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+.badge{background:#2d2d5e;border:3px solid #5b5b9a;border-radius:16px;padding:12px;margin:8px 0;font:bold 19px Arial;color:#8888aa}
+.badge.on{border-color:#8ac926;color:#fff}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$("#app"),rnd=n=>Math.random()*n|0;
+const PAL=["#FF595E","#FFCA3A","#8AC926","#1982C4","#6A4C93","#FF924C"];
+const LV=[[1,2,10],[3,4,5],[6,7],[8,9],[2,3,4,5,6,7,8,9,10]];
+const LVN=["מתחילים 🐣","חוקרים 🧭","מתקדמים 🚀","אלופים 🏅","אגדות 👑"];
+const RANKS=[[0,"טירון 🐣"],[200,"שוליה 🛡️"],[600,"לוחם ⚔️"],[1400,"אביר 🏰"],[3000,"מלך החשבון 👑"]];
+const OPS=[["x","✖️ כפל"],["÷","➗ חילוק"],["?","🧩 מספר חסר"],["mix","🔀 מעורב"]];
+const BADGES=[["g1","🎮 משחק ראשון",S=>(S.games||0)>=1],["ok50","🎯 50 תשובות נכונות",S=>(S.ok||0)>=50],
+["ok200","💎 200 תשובות נכונות",S=>(S.ok||0)>=200],["st10","🔥 רצף של 10",S=>(S.streak||0)>=10],
+["dv20","➗ אלוף החילוק (20 נכונות)",S=>(S.div||0)>=20],["boss","👹 מנצח הבוס",S=>(S.boss||0)>=1],["mem","🧠 זיכרון של פיל",S=>(S.mem||0)>=1]];
+const OKM=["מעולה! 🌟","וואו! 🎉","אלוף/ה! 🏆","בדיוק! 💥","על אש! 🔥","גאון/ית! 🧠"];
+const BAD=["כמעט! 🙈","לא נורא, ככה לומדים 💪","עוד רגע זה אצלך! 🌈"];
+const STREAK={3:"3 ברצף! 🔥",5:"5 ברצף! 🔥🔥",8:"8 ברצף! ⚡",10:"10 ברצף! אגדה 👑"};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ltr=s=>`<span dir="ltr">${s}</span>`;
+
+/* ---------- שמירה ---------- */
+function load(){const d={name:"",best:{},miss:{},xp:0,stats:{},badges:[]};try{Object.assign(d,JSON.parse(localStorage.getItem("mk_save")||"{}"))}catch(e){}return d}
+function save(){try{localStorage.setItem("mk_save",JSON.stringify(D))}catch(e){}}
+let D=load(),op="x",G=null,keyH=null,raf=null,tms=[],AGAIN=null,AC;
+
+/* ---------- אפקטים ---------- */
+const cvs=$("#fx"),cx=cvs.getContext("2d");let P=[];
+function rs(){cvs.width=innerWidth;cvs.height=innerHeight}rs();addEventListener("resize",rs);
+function burst(x,y){for(let i=0;i<28;i++)P.push({x,y,vx:(Math.random()-.5)*12,vy:-Math.random()*10,l:1,c:PAL[rnd(6)]})}
+(function an(){cx.clearRect(0,0,cvs.width,cvs.height);P=P.filter(p=>p.l>0);for(const p of P){p.x+=p.vx;p.y+=p.vy;p.vy+=.5;p.l-=.02;cx.globalAlpha=Math.max(p.l,0);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,5,0,7);cx.fill()}requestAnimationFrame(an)})();
+function burstEl(el){const r=el.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2)}
+function pop(x,y,t){const d=document.createElement("div");d.className="pop";d.textContent=t;d.style.left=(x-30)+"px";d.style.top=y+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),950)}
+function popEl(el,t){const r=el.getBoundingClientRect();pop(r.left+r.width/2,r.top,t)}
+function beep(ok){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();(ok?[[660,0],[880,.09]]:[[200,0]]).forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+d);o.stop(AC.currentTime+d+.13)})}catch(e){}}
+
+/* ---------- בקרה ---------- */
+function stop(){cancelAnimationFrame(raf);tms.forEach(clearTimeout);tms=[];keyH=null}
+function tm(f,ms){tms.push(setTimeout(f,ms))}
+function startLoop(fn){let t0=performance.now();(function f(t){const dt=Math.min((t-t0)/1000,.1);t0=t;fn(dt);raf=requestAnimationFrame(f)})(t0)}
+function screen(h){stop();app.innerHTML=h;scrollTo(0,0)}
+document.addEventListener("keydown",e=>{if(keyH)keyH(e)});
+const back=`<button class="btn" style="background:${PAL[4]};max-width:200px;margin:14px auto 0" onclick="menu()">⬅ תפריט</button>`;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- מנוע שאלות: כפל / חילוק / מספר חסר ---------- */
+const key=(a,b,o)=>o+Math.min(a,b)+"x"+Math.max(a,b);
+function qshort(k){const o=k[0],[a,b]=k.slice(1).split("x").map(Number);return ltr(o=="x"?`${a}×${b}`:o=="÷"?`${a*b}÷${a}`:`${a}×?=${a*b}`)}
+const qexpr=q=>q[2]=="x"?`${q[0]} × ${q[1]}`:q[2]=="÷"?`${q[0]*q[1]} ÷ ${q[0]}`:`${q[0]} × ? = ${q[0]*q[1]}`;
+const qtxt=q=>ltr(q[2]=="?"?qexpr(q):qexpr(q)+" = ?");
+const qans=q=>q[2]=="x"?q[0]*q[1]:q[1];
+function pick(tb,last){
+  const o=op=="mix"?"x÷?"[rnd(3)]:op;let pool=[];tb.forEach(a=>{for(let b=1;b<=10;b++)pool.push([a,b])});
+  const f=pool.filter(p=>key(p[0],p[1],o)!=last);if(f.length)pool=f;
+  const w=pool.map(p=>1+3*(D.miss[key(p[0],p[1],o)]||0));let r=Math.random()*w.reduce((x,y)=>x+y),i=0;
+  while(r>w[i]&&i<w.length-1){r-=w[i];i++}
+  let [a,b]=pool[i];if(o!="÷"&&Math.random()<.5)[a,b]=[b,a];return[a,b,o]}
+function mistake(q){const k=key(...q);D.miss[k]=(D.miss[k]||0)+1;G.wrong.add(k)}
+function good(q){const k=key(...q);D.miss[k]=Math.max(0,(D.miss[k]||0)-1);if(q[2]!="x")D.stats.div=(D.stats.div||0)+1}
+const hearts=n=>"❤️".repeat(Math.max(n,0))+"🖤".repeat(3-Math.max(n,0));
+
+/* ---------- תפריט ---------- */
+function rank(){const xp=D.xp;let i=0;RANKS.forEach((r,j)=>{if(xp>=r[0])i=j});return[RANKS[i][1],xp,RANKS[i+1]?RANKS[i+1][0]:null,RANKS[i][0]]}
+function menu(){
+  const[rk,xp,nx,lo]=rank(),fr=nx==null?1:(xp-lo)/(nx-lo);
+  const games=[["🗺️ מסע",PAL[2],"typed('journey')"],["⏱️ אתגר השעון",PAL[5],"typed('timed')"],["🚀 מירוץ נגד הרובוט",PAL[0],"typed('race')"],
+  ["👹 קרב בוס",PAL[4],"typed('boss')"],["🎈 פיצוץ בלונים",PAL[3],"balloons()"],["🧠 משחק הזיכרון","#2A9D8F","memory()"],
+  ["🎯 תרגול לוח מסוים","#E07A5F","tables()"],["🏅 הישגים ושיאים","#B5838D","trophies()"]];
+  const hard=Object.entries(D.miss).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>qshort(e[0]));
+  screen(`<h1 class="title">👑 ממלכת החשבון 👑</h1>
+  <div class="top"><div style="flex:1;min-width:200px"><b style="font-size:18px">${rk} • ${xp} XP</b><div class="bar"><i style="width:${Math.max(fr*100,3)}%"></i></div></div>
+  <div><b style="color:#ffe66d;font-size:17px">השם שלך:</b> <input id="nm" maxlength="14" value="${esc(D.name)}" oninput="D.name=this.value.trim();save()"></div></div>
+  <div class="ops">${OPS.map(o=>`<button class="btn ${op==o[0]?"sel":""}" style="background:${op==o[0]?PAL[3]:"#3A3A7A"}" onclick="setop('${o[0]}')">${o[1]}</button>`).join("")}</div>
+  <div class="grid">${games.map(g=>`<button class="btn" style="background:${g[1]};min-height:70px;font-size:clamp(18px,5vw,22px)" onclick="${g[2]}">${g[0]}</button>`).join("")}</div>
+  ${hard.length?`<p style="text-align:center;font-size:17px">💡 כדאי לחזק: ${hard.join(" &nbsp; ")}</p>`:""}`)}
+function setop(k){op=k;menu()}
+function tables(){screen(`<h1 class="title" style="font-size:clamp(26px,7vw,36px)">🎯 איזה לוח מתרגלים?</h1>
+  <div class="grid" style="grid-template-columns:repeat(5,1fr)">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button class="btn" style="background:${PAL[n%6]};min-height:80px;font-size:30px;padding:2px" onclick="typed('practice',${n})">${n}</button>`).join("")}</div>${back}`)}
+function trophies(){const b=D.best,S=D.stats,names=[["journey","מסע"],["timed","שעון"],["race","מירוץ"],["boss","בוס"],["balloon","בלונים"],["memory","זיכרון"]];
+  screen(`<h1 class="title" style="font-size:clamp(26px,7vw,36px)">🏅 הישגים ושיאים</h1>
+  <p style="text-align:center;font-size:17px">🏆 ${names.map(n=>`${n[1]} ${b[n[0]]||0}`).join(" &nbsp;|&nbsp; ")}</p>
+  ${BADGES.map(g=>{const on=g[2](S);return`<div class="badge ${on?"on":""}">${on?"✅":"🔒"} ${g[1]}</div>`}).join("")}${back}`)}
+
+/* ---------- משחקי הקלדה: מסע / שעון / מירוץ / בוס / תרגול ---------- */
+function typed(mode,tb){
+  G={mode,tb,score:0,streak:0,best:0,lives:3,lvl:0,prog:0,ok:0,asked:0,time:60,p:0,r:0,hp:10,qt:10,wait:false,wrong:new Set(),last:null,retry:[],ans:""};
+  const pad=[1,2,3,4,5,6,7,8,9,"⌫",0,"✔"].map(k=>`<button class="btn" style="background:${k=="✔"?PAL[2]:k=="⌫"?PAL[0]:PAL[3]}" onclick="padKey('${k}')">${k}</button>`).join("");
+  screen(`<div id="hud"></div><div id="bar"></div><div id="extra"></div><div class="panel" id="q"></div><div class="ans" id="ans"></div>
+  <div class="fb" id="fb"></div><div class="pad" dir="ltr">${pad}</div>${back}`);
+  keyH=e=>{if(/^\d$/.test(e.key))padKey(e.key);else if(e.key=="Backspace")padKey("⌫");else if(e.key=="Enter")padKey("✔")};
+  if(mode=="timed"||mode=="race"||mode=="boss")startLoop(tick);
+  nextq()}
+function padKey(k){const t=G;if(!t||t.wait)return;if(k=="✔")check();else if(k=="⌫")t.ans=t.ans.slice(0,-1);else if(t.ans.length<4)t.ans+=k;setAns()}
+function setAns(bg){const a=$("#ans");if(a){a.textContent=G.ans||"…";a.style.background=bg||"#fff8e7"}}
+function hud(){
+  const t=G,m=t.mode;let info="",fr=null,ex="";
+  if(m=="practice"){info=`לוח ה-${t.tb} • שאלה ${Math.min(t.asked+1,10)}/10`;fr=t.asked/10}
+  else if(m=="journey"){info=`שלב ${t.lvl+1}: ${LVN[t.lvl]} ${hearts(t.lives)}`;fr=t.prog/5}
+  else if(m=="timed"){info=`⏱ ${Math.max(0,Math.floor(t.time)+1)}`;fr=Math.max(t.time,0)/60}
+  else if(m=="boss"){info=`קרב בוס ⏳ ${Math.max(0,Math.floor(t.qt)+1)}`;
+    ex=`<div style="text-align:center"><div style="font-size:60px">👹</div><div class="bar" style="max-width:300px;margin:0 auto"><i style="width:${t.hp*10}%;background:${PAL[0]}"></i></div><div style="font-size:22px">${hearts(t.lives)}</div></div>`}
+  else{info="🏁 נצחו את הרובוט!";ex=[["🚀",t.p],["🤖",t.r]].map(r=>`<div class="lane" dir="ltr"><span style="left:${Math.min(r[1],1)*88}%">${r[0]}</span><span style="right:0">🏁</span></div>`).join("")}
+  if(m=="balloon"){info=hearts(t.lives)}
+  $("#hud").innerHTML=`<span>⭐ ${t.score}</span><span>${info}</span><span>🔥 ${t.streak}</span>`;
+  const bar=$("#bar");if(bar)bar.innerHTML=fr==null?"":`<div class="bar" style="height:22px"><i style="width:${Math.min(fr,1)*100}%;background:${m=="timed"&&t.time<10?PAL[0]:PAL[1]}"></i></div>`;
+  const e=$("#extra");if(e)e.innerHTML=ex}
+function nextq(){
+  const t=G;t.wait=false;t.qt=10;t.retry.forEach(i=>i[3]--);const due=t.retry.find(i=>i[3]<=0);let q;
+  if(due){t.retry.splice(t.retry.indexOf(due),1);q=due.slice(0,3)}
+  else q=pick(t.mode=="practice"?[t.tb]:t.mode=="journey"?LV[t.lvl]:LV[4],t.last);
+  t.cur=q;t.last=key(...q);t.ans="";$("#q").innerHTML=qtxt(q);$("#fb").textContent="";setAns();hud()}
+function check(to){
+  const t=G;if(!t||t.wait||(!to&&!t.ans))return;
+  const q=t.cur,fb=$("#fb");t.asked++;t.wait=true;let delay;
+  if(!to&&+t.ans==qans(q)){
+    t.ok++;t.streak++;t.best=Math.max(t.best,t.streak);const gain=10+Math.min(t.streak,10)*2;t.score+=gain;good(q);beep(true);
+    let msg=STREAK[t.streak]||OKM[rnd(6)];delay=650;setAns("#B7F7C6");burstEl($("#ans"));popEl($("#ans"),"+"+gain);
+    if(t.mode=="race")t.p+=.1;
+    else if(t.mode=="boss"){t.hp--;msg=t.hp>0?"💥 פגעת בבוס!":"🏆 הבוס הובס!"}
+    else if(t.mode=="journey"){t.prog++;if(t.prog>=5){t.prog=0;t.score+=50;t.lvl=Math.min(t.lvl+1,4);msg=`🎊 עלית לשלב ${t.lvl+1}! בונוס 50 🎊`;delay=1500}}
+    fb.textContent=msg;fb.style.color="#8AC926"}
+  else{
+    t.streak=0;mistake(q);t.retry.push([q[0],q[1],q[2],3]);beep(false);
+    if(t.mode=="journey"||t.mode=="boss")t.lives--;
+    if(t.mode=="race")t.r+=.02;
+    setAns("#FFC2C2");fb.innerHTML=`${to?"נגמר הזמן! ⏰":BAD[rnd(3)]}<br>התשובה: ${qans(q)}`;fb.style.color="#FF8A8A";delay=2200}
+  save();hud();tm(afterFb,delay)}
+function afterFb(){
+  const t=G,m=t.mode;
+  const end=(m=="practice"&&t.asked>=10)||((m=="journey"||m=="boss")&&t.lives<=0)||(m=="boss"&&t.hp<=0)||(m=="timed"&&t.time<=0)||(m=="race"&&(t.p>=1||t.r>=1));
+  end?endTyped():nextq()}
+function tick(dt){
+  const t=G;if(!t||t.over)return;
+  if(t.mode=="timed")t.time-=dt;
+  else if(t.mode=="race")t.r+=dt*(0.014+0.004*t.ok/10);
+  else if(!t.wait){t.qt-=dt;if(t.qt<=0)check(true)}
+  hud();
+  if((t.mode=="timed"&&t.time<=0)||(t.mode=="race"&&(t.r>=1||t.p>=1)))endTyped()}
+function endTyped(){
+  const t=G,m=t.mode;if(t.over)return;t.over=true;
+  const win=(m=="race"&&t.p>=1)||(m=="boss"&&t.hp<=0);if(win)t.score+=100;
+  const acc=t.asked?t.ok/t.asked:0,stars=acc>=.9?3:acc>=.7?2:t.ok?1:0;
+  const head={race:win?"ניצחת את הרובוט! 🏆":"הרובוט ניצח הפעם 🤖",boss:win?"הבוס הובס! 🏆":"הבוס ניצח הפעם 👹"}[m]||"סיימת! 🎉";
+  finish(m,t.score,`נכון: ${t.ok} מתוך ${t.asked}<br>רצף הכי ארוך: ${t.best} 🔥`,head,stars,()=>typed(m,t.tb),m=="boss"&&win?"boss":"")}
+
+/* ---------- פיצוץ בלונים ---------- */
+function balloons(){
+  G={mode:"balloon",score:0,streak:0,best:0,lives:3,ok:0,asked:0,wrong:new Set(),last:null,bals:{}};
+  screen(`<div id="hud"></div><div class="panel" id="q" style="min-height:0;font-size:clamp(30px,8vw,46px);padding:8px"></div>
+  <div style="text-align:center;color:#ffe66d;margin-bottom:6px">פוצצו את הבלון עם התשובה הנכונה</div><div id="sky"></div>${back}`);
+  startLoop(blFrame);blRound()}
+function blRound(){
+  const t=G,sky=$("#sky");sky.innerHTML="";const q=pick([2,3,4,5,6,7,8,9,10],t.last);t.cur=q;t.last=key(...q);t.ans=qans(q);
+  const o=new Set([t.ans]);while(o.size<4){const v=t.ans+[-10,-5,-3,-2,-1,1,2,3,5,10][rnd(10)];if(v>0)o.add(v)}
+  t.bals={};const H=sky.clientHeight;
+  shuffle([...o]).forEach((v,i)=>{const el=document.createElement("div");el.className="bal";el.style.left=`calc(${12.5+i*25}% - 40px)`;el.style.background=PAL[i];el.textContent=v;
+    el.style.transform=`translateY(${H+200}px)`;el.onpointerdown=()=>blClick(v,i);sky.appendChild(el);t.bals[i]={el,y:H+rnd(120),v}});
+  $("#q").innerHTML=qtxt(q);hud()}
+function blFrame(dt){
+  const t=G;if(!t||t.over)return;const sp=75+t.score*.12;
+  for(const i in t.bals){const b=t.bals[i];b.y-=sp*dt;b.el.style.transform=`translateY(${b.y}px)`;
+    if(b.v==t.ans&&b.y<-110){t.lives--;t.streak=0;mistake(t.cur);blNext();return}}}
+function blClick(v,i){
+  const t=G,b=t.bals[i];if(!b||t.over)return;delete t.bals[i];t.asked++;burstEl(b.el);popEl(b.el,v==t.ans?OKM[rnd(6)]:"💥 ✗");b.el.remove();
+  if(v==t.ans){t.ok++;t.streak++;t.best=Math.max(t.best,t.streak);t.score+=10+Math.min(t.streak,10)*2;good(t.cur);beep(true);blNext()}
+  else{t.lives--;t.streak=0;mistake(t.cur);beep(false);t.lives<=0?blNext():hud()}}
+function blNext(){
+  const t=G;save();
+  if(t.lives<=0){t.over=true;finish("balloon",t.score,`פוצצת נכון: ${t.ok}<br>רצף הכי ארוך: ${t.best} 🔥`,"הבלונים נגמרו! 🎈",t.ok>=15?3:t.ok>=8?2:1,balloons,"")}
+  else blRound()}
+
+/* ---------- משחק הזיכרון ---------- */
+function memory(){
+  G={mode:"memory",wrong:new Set(),mv:{open:[],done:0,moves:0,lock:false},cards:[]};
+  const used=new Set(),cards=[];
+  while(used.size<6){const q=[2+rnd(8),2+rnd(8),op=="x"||op=="÷"?op:"x÷"[rnd(2)]],v=qans(q);if(!used.has(v)){used.add(v);cards.push([qexpr(q),v],[""+v,v])}}
+  shuffle(cards);
+  screen(`<h1 class="title" style="font-size:clamp(22px,6vw,30px)">🧠 מצאו זוגות: תרגיל ↔ תוצאה</h1><div id="mt" style="text-align:center;font-size:20px;font-weight:bold">מהלכים: 0</div>
+  <div class="mem" dir="ltr">${cards.map((c,i)=>`<button class="card" id="c${i}" style="background:${PAL[i%6]}" onclick="flip(${i})">?</button>`).join("")}</div>${back}`);
+  G.cards=cards.map((c,i)=>({lab:c[0],val:c[1],up:false,col:PAL[i%6]}))}
+function showCard(i,up,matched){const k=G.cards[i],e=$("#c"+i);k.up=up;
+  e.style.background=matched?"#8AC926":up?"#FFF8E7":k.col;e.style.color=up&&!matched?"#2D2D5E":"#fff";e.textContent=up?k.lab:"?"}
+function flip(i){
+  const m=G.mv;if(m.lock||G.cards[i].up)return;showCard(i,true);m.open.push(i);if(m.open.length<2)return;
+  m.moves++;$("#mt").textContent="מהלכים: "+m.moves;const[a,b]=m.open;m.open=[];
+  if(G.cards[a].val==G.cards[b].val){
+    m.done++;beep(true);[a,b].forEach(j=>{showCard(j,true,true);burstEl($("#c"+j))});
+    if(m.done==6){const mv=m.moves;tm(()=>finish("memory",Math.max(20,300-mv*15),`סיימת ב-${mv} מהלכים!`,"מצאת את כל הזוגות! 🧠",mv<=9?3:mv<=14?2:1,memory,mv<=8?"mem":""),1200)}}
+  else{m.lock=true;tm(()=>{showCard(a,false);showCard(b,false);m.lock=false},900)}}
+
+/* ---------- מסך סיום ---------- */
+function finish(k,score,stats,head,stars,again,tag){
+  const old=rank()[0],S=D.stats,st=G||{};
+  S.games=(S.games||0)+1;S.ok=(S.ok||0)+(st.ok||0);S.streak=Math.max(S.streak||0,st.best||0);if(tag)S[tag]=(S[tag]||0)+1;
+  const nw=score>(D.best[k]||0);if(nw)D.best[k]=score;D.xp+=score;
+  const fresh=BADGES.filter(b=>b[2](S)&&!D.badges.includes(b[0]));D.badges.push(...fresh.map(b=>b[0]));save();
+  const w=[...(st.wrong||[])].sort();AGAIN=again;
+  screen(`<div class="c"><h2 style="color:#ffca3a;font-size:clamp(24px,7vw,34px)">${esc(D.name||"אלוף/ה")}, ${head}</h2>
+  <div class="stars">${"⭐".repeat(stars)+"☆".repeat(3-stars)}</div>${nw?'<div class="rec">🏆 שיא חדש! 🏆</div>':""}
+  <div class="st">ניקוד: ${score} &nbsp; ⚡ +${score} XP<br>${stats}</div>
+  <div class="hint">${w.length?"💡 כדאי לתרגל: "+w.map(qshort).join(", ")+"<br>(הם יופיעו יותר בסיבוב הבא)":"בלי אף טעות! 💯"}</div>
+  ${rank()[0]!=old?`<div class="rec" style="color:#8ac926">⬆️ דרגה חדשה: ${rank()[0]}</div>`:""}
+  ${fresh.length?`<div class="hint">🎖️ תג חדש: ${fresh.map(b=>b[1]).join(" , ")}</div>`:""}
+  <div class="row"><button class="btn" style="background:${PAL[2]};min-height:66px" onclick="AGAIN()">🔁 עוד סיבוב!</button>
+  <button class="btn" style="background:${PAL[3]};min-height:66px" onclick="menu()">🏠 לתפריט</button></div></div>`);
+  setTimeout(()=>burst(innerWidth/2,170),50)}
+
+menu();
+</script>
+</body>
+</html>
